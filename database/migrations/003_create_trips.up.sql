@@ -1,0 +1,37 @@
+CREATE TABLE trips (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  vehicle_id BIGINT UNSIGNED NOT NULL,
+  trip_number VARCHAR(40) NOT NULL,
+  purpose VARCHAR(255) NOT NULL,
+  start_time DATETIME(3) NOT NULL,
+  end_time DATETIME(3) NULL,
+  start_latitude DECIMAL(10,7) NULL,
+  start_longitude DECIMAL(10,7) NULL,
+  end_latitude DECIMAL(10,7) NULL,
+  end_longitude DECIMAL(10,7) NULL,
+  start_location_name VARCHAR(255) NULL,
+  end_location_name VARCHAR(255) NULL,
+  -- Actual distance comes only from ACCEPTED GPS points (server-computed).
+  actual_distance_km DECIMAL(10,3) NOT NULL DEFAULT 0,
+  -- Estimated distance comes from OSRM and is never used for expenses.
+  estimated_distance_km DECIMAL(10,3) NULL,
+  estimated_route_geojson JSON NULL,
+  total_duration_seconds INT UNSIGNED NULL,
+  paused_seconds INT UNSIGNED NOT NULL DEFAULT 0,
+  paused_at DATETIME(3) NULL,
+  last_point_at DATETIME(3) NULL,
+  last_activity_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  status ENUM('RECORDING','PAUSED','COMPLETED','INTERRUPTED','CANCELLED') NOT NULL DEFAULT 'RECORDING',
+  -- 1 while the trip is active, NULL otherwise: the unique key below allows one active trip per user.
+  active_lock TINYINT AS (IF(status IN ('RECORDING','PAUSED','INTERRUPTED'), 1, NULL)) STORED,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_trips_number (trip_number),
+  UNIQUE KEY uq_trips_one_active (user_id, active_lock),
+  KEY idx_trips_user_start (user_id, start_time),
+  KEY idx_trips_status_activity (status, last_activity_at),
+  CONSTRAINT fk_trips_user FOREIGN KEY (user_id) REFERENCES users (id),
+  CONSTRAINT fk_trips_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicles (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

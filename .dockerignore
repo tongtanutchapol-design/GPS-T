@@ -1,0 +1,18 @@
+# Build context is the repo root (the API image needs database/migrations).
+**/node_modules
+**/dist
+**/coverage
+**/.test-uploads
+**/.e2e-uploads
+**/test-results
+**/playwright-report
+frontend/e2e
+frontend/android
+.git
+.env
+*.log
+storage
+backups
+osrm/data
+backend/test
+docs

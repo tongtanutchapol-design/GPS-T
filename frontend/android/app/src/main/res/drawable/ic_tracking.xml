@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome pin: status-bar icon of the "recording trip" notification, and the themed launcher icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M50,92 L26,51 A27,27 0 1,1 74,51 Z M40,41 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 Z" />
+</vector>

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mileage Tracker</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; text-align: center; }
+      main { padding: 24px; max-width: 320px; }
+      button { margin-top: 16px; padding: 12px 24px; font-size: 16px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; }
+    </style>
+  </head>
+  <body>
+    <!-- Shown by the Android app when the site cannot be reached at launch. -->
+    <main>
+      <h1 style="font-size: 20px">เชื่อมต่อเซิร์ฟเวอร์ไม่ได้</h1>
+      <p>ตรวจสอบอินเทอร์เน็ต แล้วลองใหม่ จุด GPS ที่บันทึกไว้ในเครื่องยังอยู่ครบ</p>
+      <button type="button" onclick="MileageAndroid.reload()">ลองใหม่</button>
+    </main>
+  </body>
+</html>

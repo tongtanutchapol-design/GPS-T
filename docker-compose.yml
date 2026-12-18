@@ -1,0 +1,162 @@
+# Mileage Tracker production stack (Debian + Docker Compose v2).
+# Only `web` publishes a port, and only on 127.0.0.1 for local checks.
+# Internet traffic arrives through Cloudflare Tunnel (cloudflared -> http://web:80).
+name: mileage-tracker
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [app_net]
+    ports:
+      - "127.0.0.1:${WEB_LOCAL_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+    logging: *logging
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    init: true
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: ${MYSQL_USER:?set MYSQL_USER in .env}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      DB_NAME: ${MYSQL_DATABASE:?set MYSQL_DATABASE in .env}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TRUST_PROXY: "1" # one hop: nginx (it forwards the Cloudflare client IP)
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      OSRM_URL: http://osrm:5000
+      OSRM_TIMEOUT_MS: ${OSRM_TIMEOUT_MS:-5000}
+      OSRM_RETRIES: ${OSRM_RETRIES:-2}
+      LONGDO_API_KEY: ${LONGDO_API_KEY:-}
+      LINE_CHANNEL_ACCESS_TOKEN: ${LINE_CHANNEL_ACCESS_TOKEN:-}
+      UPLOAD_DIR: /app/storage/uploads
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+      APP_TZ_OFFSET: ${APP_TZ_OFFSET:-+07:00}
+      TILE_URL: ${TILE_URL:?set TILE_URL in .env}
+      TILE_ATTRIBUTION: ${TILE_ATTRIBUTION:?set TILE_ATTRIBUTION in .env}
+      TILE_MAX_ZOOM: ${TILE_MAX_ZOOM:-19}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      RUN_JOBS: "true"
+      MIGRATIONS_DIR: /app/database/migrations
+    volumes:
+      - ./storage/uploads:/app/storage/uploads
+    networks: [app_net, data_net]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    logging: *logging
+
+  db:
+    image: mysql:8.4.13
+    restart: unless-stopped
+    command:
+      - --default-time-zone=+00:00
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --innodb-buffer-pool-size=256M
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?set MYSQL_DATABASE in .env}
+      MYSQL_USER: ${MYSQL_USER:?set MYSQL_USER in .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+    volumes:
+      - db_data:/var/lib/mysql
+    networks: [data_net]
+    healthcheck:
+      # MYSQL_PWD keeps the password off the command line
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+    logging: *logging
+
+  osrm:
+    # Must be the same image/version used by scripts/osrm-prepare.sh to build the dataset.
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    restart: unless-stopped
+    command: ["osrm-routed", "--algorithm", "mld", "/data/${OSRM_DATASET:-thailand-latest}.osrm"]
+    volumes:
+      - ./osrm/data:/data:ro
+    networks: [data_net]
+    healthcheck:
+      # Unverified on this image: assumes it ships bash (Debian-based). Remove if the check itself fails.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/5000' || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          memory: 2560m
+    logging: *logging
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-} # read from the environment, never in command args
+    depends_on:
+      web:
+        condition: service_healthy
+    networks: [app_net]
+    # No healthcheck: the image is distroless (no shell/wget). `docker compose logs cloudflared` shows tunnel state.
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+    logging: *logging
+
+networks:
+  app_net:
+    driver: bridge
+  data_net:
+    driver: bridge
+    internal: true # db and osrm: no route to or from the outside
+
+volumes:
+  db_data:

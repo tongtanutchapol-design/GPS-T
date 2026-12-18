@@ -1,0 +1,21 @@
+CREATE TABLE expenses (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  trip_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  mileage_rate_id BIGINT UNSIGNED NOT NULL,
+  actual_distance_km DECIMAL(10,3) NOT NULL,
+  rate_per_km DECIMAL(10,2) NOT NULL,
+  total_amount DECIMAL(12,2) NOT NULL,
+  currency CHAR(3) NOT NULL DEFAULT 'THB',
+  status ENUM('DRAFT','RECORDED','CANCELLED') NOT NULL DEFAULT 'DRAFT',
+  note VARCHAR(500) NULL,
+  recorded_at DATETIME(3) NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_expenses_trip (trip_id),
+  KEY idx_expenses_user_status (user_id, status),
+  CONSTRAINT fk_expenses_trip FOREIGN KEY (trip_id) REFERENCES trips (id),
+  CONSTRAINT fk_expenses_user FOREIGN KEY (user_id) REFERENCES users (id),
+  CONSTRAINT fk_expenses_rate FOREIGN KEY (mileage_rate_id) REFERENCES mileage_rates (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

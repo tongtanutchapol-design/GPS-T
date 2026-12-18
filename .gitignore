@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+.env
+*.log
+.test-uploads/
+.e2e-uploads/
+test-results/
+playwright-report/
+storage/uploads/*
+!storage/uploads/.gitkeep
+backups/*
+!backups/.gitkeep
+osrm/data/*
+!osrm/data/.gitkeep

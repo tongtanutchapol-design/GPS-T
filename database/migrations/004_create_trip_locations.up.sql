@@ -1,0 +1,21 @@
+CREATE TABLE trip_locations (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  trip_id BIGINT UNSIGNED NOT NULL,
+  client_point_id CHAR(36) NOT NULL,
+  latitude DECIMAL(10,7) NOT NULL,
+  longitude DECIMAL(10,7) NOT NULL,
+  accuracy DECIMAL(9,2) NOT NULL,
+  speed DECIMAL(8,2) NULL,
+  heading DECIMAL(6,2) NULL,
+  recorded_at DATETIME(3) NOT NULL,
+  segment_start TINYINT(1) NOT NULL DEFAULT 0,
+  validation_status ENUM('ACCEPTED','REJECTED','FLAGGED') NOT NULL,
+  rejection_reason VARCHAR(50) NULL,
+  segment_no INT UNSIGNED NULL,
+  distance_from_prev_m DECIMAL(10,2) NOT NULL DEFAULT 0,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_trip_locations_point (trip_id, client_point_id),
+  KEY idx_trip_locations_time (trip_id, recorded_at),
+  CONSTRAINT fk_trip_locations_trip FOREIGN KEY (trip_id) REFERENCES trips (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
